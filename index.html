@@ -278,6 +278,12 @@
     box-shadow: 0 2px 8px rgba(56, 117, 86, 0.25);
   }
 
+  .pill.plan-pill.active {
+    background: #C97D16;
+    border-color: #C97D16;
+    box-shadow: 0 2px 8px rgba(201, 125, 22, 0.28);
+  }
+
   /* Main List Area */
   .main-container {
     max-width: var(--max-w);
@@ -326,8 +332,52 @@
     box-shadow: var(--shadow-sm);
     text-align: left;
     width: 100%;
+    cursor: pointer;
     transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
     position: relative;
+  }
+  .recipe-card.is-planned {
+    border-color: #E8C587;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FFFBF2 100%);
+  }
+  .plan-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--gold-soft);
+    color: #9A5F0A;
+    white-space: nowrap;
+  }
+  .card-plan-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-soft);
+    color: var(--text-light);
+    font-size: 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: all 0.14s ease;
+    margin-left: 4px;
+  }
+  .card-plan-btn:active { transform: scale(0.92); }
+  .card-plan-btn.active {
+    background: var(--gold-soft);
+    border-color: #E3B664;
+    color: #B26E0C;
+  }
+  .card-top-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
   }
   .recipe-card:hover {
     border-color: var(--border-strong);
@@ -822,6 +872,33 @@
     border: 1.5px solid #E5D4BE;
   }
 
+  .log-toggle-row {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 9px;
+    margin-bottom: 14px;
+  }
+  .plan-toggle-btn {
+    width: 100%;
+    min-height: 48px;
+    border-radius: 13px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 14.5px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: all 0.16s ease;
+  }
+  .plan-toggle-btn.active {
+    background: #C97D16;
+    border-color: #C97D16;
+    color: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(201, 125, 22, 0.28);
+  }
   .done-toggle-btn {
     width: 100%;
     min-height: 48px;
@@ -829,13 +906,12 @@
     border: 1.5px solid var(--border-strong);
     background: var(--surface);
     color: var(--text);
-    font-size: 15.5px;
+    font-size: 14.5px;
     font-weight: 800;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
-    margin-bottom: 14px;
+    gap: 6px;
     transition: all 0.16s ease;
   }
   .done-toggle-btn.active {
@@ -987,8 +1063,8 @@
 
   .backup-stats {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
     margin-bottom: 16px;
   }
 
@@ -1102,6 +1178,7 @@
     <select id="sortSelect" class="sort-select" aria-label="정렬">
       <option value="default">기본 순서</option>
       <option value="rating">별점 높은 순</option>
+      <option value="planned">만들 예정 먼저</option>
       <option value="done">완료된 요리 먼저</option>
       <option value="title">이름 가나다 순</option>
     </select>
@@ -1142,6 +1219,7 @@
     <p class="modal-desc">완료 체크, 별점, 나만의 메모, 첨부 사진, 재료 체크 상태를 JSON 파일로 저장하거나 다른 기기에서 복원할 수 있습니다.</p>
     <div class="backup-stats">
       <div class="bstat"><div class="bstat-val" id="bstatDone">0</div><div class="bstat-lbl">완료 요리</div></div>
+      <div class="bstat"><div class="bstat-val" id="bstatPlan" style="color:#B26E0C;">0</div><div class="bstat-lbl">만들 예정</div></div>
       <div class="bstat"><div class="bstat-val" id="bstatMemo">0</div><div class="bstat-lbl">메모 작성</div></div>
       <div class="bstat"><div class="bstat-val" id="bstatPhoto">0</div><div class="bstat-lbl">사진 첨부</div></div>
     </div>
@@ -1190,16 +1268,41 @@ let toastTimer = null;
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { logs: {}, checks: {}, steps: {} };
+    if (!raw) return { logs: {}, checks: {}, steps: {}, planned: {} };
     const parsed = JSON.parse(raw);
     return {
-      logs: parsed && typeof parsed.logs === 'object' ? parsed.logs : {},
-      checks: parsed && typeof parsed.checks === 'object' ? parsed.checks : {},
-      steps: parsed && typeof parsed.steps === 'object' ? parsed.steps : {}
+      logs: parsed && typeof parsed.logs === 'object' && parsed.logs ? parsed.logs : {},
+      checks: parsed && typeof parsed.checks === 'object' && parsed.checks ? parsed.checks : {},
+      steps: parsed && typeof parsed.steps === 'object' && parsed.steps ? parsed.steps : {},
+      planned: parsed && typeof parsed.planned === 'object' && parsed.planned ? parsed.planned : {}
     };
   } catch (e) {
-    return { logs: {}, checks: {}, steps: {} };
+    return { logs: {}, checks: {}, steps: {}, planned: {} };
   }
+}
+
+function isPlanned(id) {
+  return !!(userState.planned && userState.planned[id]);
+}
+
+function countPlanned() {
+  let c = 0;
+  for (const r of RECIPES) {
+    if (isPlanned(r.id)) c++;
+  }
+  return c;
+}
+
+function togglePlanned(id) {
+  if (!userState.planned || typeof userState.planned !== 'object') userState.planned = {};
+  const next = !userState.planned[id];
+  if (next) {
+    userState.planned[id] = true;
+  } else {
+    delete userState.planned[id];
+  }
+  saveState();
+  return next;
 }
 
 function saveState(silent) {
@@ -1273,6 +1376,7 @@ function updateProgress() {
 function renderPills() {
   const container = document.getElementById('categoryPills');
   const doneCnt = countCompleted();
+  const planCnt = countPlanned();
   const catCounts = {};
   for (const r of RECIPES) {
     catCounts[r.catId] = (catCounts[r.catId] || 0) + 1;
@@ -1280,6 +1384,7 @@ function renderPills() {
 
   let html = '';
   html += `<button type="button" class="pill ${activeFilter === 'ALL' ? 'active' : ''}" data-filter="ALL">전체 <span class="pill-cnt">${RECIPES.length}</span></button>`;
+  html += `<button type="button" class="pill plan-pill ${activeFilter === 'PLANNED' ? 'active' : ''}" data-filter="PLANNED">📌 만들 예정 <span class="pill-cnt">${planCnt}</span></button>`;
   html += `<button type="button" class="pill done-pill ${activeFilter === 'DONE' ? 'active' : ''}" data-filter="DONE">✓ 완료됨 <span class="pill-cnt">${doneCnt}</span></button>`;
 
   for (const cid of Object.keys(CAT_META).sort()) {
@@ -1317,7 +1422,9 @@ function matchesSearch(r, q) {
 function renderList() {
   const q = searchQuery.trim();
   filteredList = RECIPES.filter(r => {
-    if (activeFilter === 'DONE') {
+    if (activeFilter === 'PLANNED') {
+      if (!isPlanned(r.id)) return false;
+    } else if (activeFilter === 'DONE') {
       if (!(userState.logs[r.id] && userState.logs[r.id].done)) return false;
     } else if (activeFilter !== 'ALL' && r.catId !== activeFilter) {
       return false;
@@ -1325,7 +1432,13 @@ function renderList() {
     return matchesSearch(r, q);
   });
 
-  if (sortMode === 'rating') {
+  if (sortMode === 'planned') {
+    filteredList.sort((a, b) => {
+      const pa = isPlanned(a.id) ? 1 : 0;
+      const pb = isPlanned(b.id) ? 1 : 0;
+      return pb - pa || a.catId.localeCompare(b.catId) || a.num - b.num;
+    });
+  } else if (sortMode === 'rating') {
     filteredList.sort((a, b) => {
       const ra = (userState.logs[a.id] && userState.logs[a.id].rating) || 0;
       const rb = (userState.logs[b.id] && userState.logs[b.id].rating) || 0;
@@ -1357,6 +1470,7 @@ function renderList() {
     const meta = CAT_META[r.catId] || { name: r.catName, emoji: '🍽️', bg: '#FBECE6', fg: '#9E3E1D' };
     const log = userState.logs[r.id] || {};
     const done = !!log.done;
+    const planned = isPlanned(r.id);
     const rating = log.rating || 0;
     const hasMemo = !!(log.memo && log.memo.trim());
     const hasPhoto = !!log.photo;
@@ -1367,16 +1481,20 @@ function renderList() {
       : `<div class="thumb-fallback">${meta.emoji}</div>`;
 
     html += `
-      <button type="button" class="recipe-card ${done ? 'is-done' : ''}" data-id="${escHtml(r.id)}">
+      <div class="recipe-card ${done ? 'is-done' : ''} ${planned ? 'is-planned' : ''}" data-id="${escHtml(r.id)}" role="button" tabindex="0">
         <div class="card-thumb">
           ${thumbHtml}
           ${durBadge}
         </div>
         <div class="card-body">
           <div>
-            <div class="card-badges">
-              <span class="cat-badge" style="background:${meta.bg};color:${meta.fg};">${meta.emoji} ${escHtml(r.catId)}. ${escHtml(r.catName)}</span>
-              ${done ? '<span class="done-badge">✓ 완료</span>' : ''}
+            <div class="card-top-row">
+              <div class="card-badges">
+                <span class="cat-badge" style="background:${meta.bg};color:${meta.fg};">${meta.emoji} ${escHtml(r.catId)}. ${escHtml(r.catName)}</span>
+                ${planned ? '<span class="plan-badge">📌 예정</span>' : ''}
+                ${done ? '<span class="done-badge">✓ 완료</span>' : ''}
+              </div>
+              <button type="button" class="card-plan-btn ${planned ? 'active' : ''}" data-plan-id="${escHtml(r.id)}" aria-label="${planned ? '만들 예정 해제' : '만들 예정 추가'}" title="${planned ? '만들 예정 해제' : '만들 예정 추가'}">${planned ? '📌' : '＋'}</button>
             </div>
             <h2 class="card-title">${r.num}. ${escHtml(r.title)}</h2>
           </div>
@@ -1389,12 +1507,31 @@ function renderList() {
             </span>
           </div>
         </div>
-      </button>`;
+      </div>`;
   }
 
   grid.innerHTML = html;
   grid.querySelectorAll('.recipe-card').forEach(card => {
-    card.addEventListener('click', () => openDetail(card.dataset.id));
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.card-plan-btn')) return;
+      openDetail(card.dataset.id);
+    });
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (e.target.closest('.card-plan-btn')) return;
+        e.preventDefault();
+        openDetail(card.dataset.id);
+      }
+    });
+  });
+  grid.querySelectorAll('.card-plan-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const added = togglePlanned(btn.dataset.planId);
+      showToast(added ? '📌 만들 예정에 추가했어요!' : '만들 예정에서 뺐어요.');
+      renderPills();
+      renderList();
+    });
   });
 }
 
@@ -1520,6 +1657,7 @@ function renderDetail(r) {
     <div class="detail-hero">${heroHtml}</div>
     <div class="detail-meta-row">
       <span class="cat-badge" style="background:${meta.bg};color:${meta.fg};">${meta.emoji} ${escHtml(r.catId)}. ${escHtml(r.catName)} #${r.num}</span>
+      ${isPlanned(r.id) ? '<span class="plan-badge">📌 만들 예정</span>' : ''}
       ${log.done ? '<span class="done-badge">✓ 완성했어요</span>' : ''}
     </div>
     <h2 class="detail-title">${escHtml(r.title)}</h2>
@@ -1559,9 +1697,14 @@ function renderDetail(r) {
         <span class="section-note" id="saveStatus">자동 저장됨</span>
       </div>
 
-      <button type="button" class="done-toggle-btn ${log.done ? 'active' : ''}" id="doneToggleBtn">
-        ${log.done ? '✓ 만들었어요! (완료됨)' : '○ 만들었어요! 완료 체크'}
-      </button>
+      <div class="log-toggle-row">
+        <button type="button" class="done-toggle-btn ${log.done ? 'active' : ''}" id="doneToggleBtn">
+          ${log.done ? '✓ 만들었어요!' : '○ 만들었어요!'}
+        </button>
+        <button type="button" class="plan-toggle-btn ${isPlanned(r.id) ? 'active' : ''}" id="planToggleBtn">
+          ${isPlanned(r.id) ? '📌 만들 예정됨' : '＋ 만들 예정'}
+        </button>
+      </div>
 
       <div class="log-row">
         <div>
@@ -1639,28 +1782,62 @@ function renderDetail(r) {
     });
   });
 
-  // Wire completion toggle
+  function syncDetailBadges() {
+    const row = content.querySelector('.detail-meta-row');
+    const l = getLog(r.id);
+    const planned = isPlanned(r.id);
+    const pBadge = row.querySelector('.plan-badge');
+    const dBadge = row.querySelector('.done-badge');
+    if (planned && !pBadge) {
+      row.insertAdjacentHTML('beforeend', '<span class="plan-badge">📌 만들 예정</span>');
+    } else if (!planned && pBadge) {
+      pBadge.remove();
+    }
+    if (l.done && !dBadge) {
+      row.insertAdjacentHTML('beforeend', '<span class="done-badge">✓ 완성했어요</span>');
+    } else if (!l.done && dBadge) {
+      dBadge.remove();
+    }
+  }
+
+  // Wire completion toggle (auto-removes from 만들 예정 when marked complete!)
   const doneBtn = document.getElementById('doneToggleBtn');
+  const planBtn = document.getElementById('planToggleBtn');
   doneBtn.addEventListener('click', () => {
     const l = getLog(r.id);
     l.done = !l.done;
-    if (l.done && !l.date) {
-      l.date = todayStr();
-      document.getElementById('cookDateInput').value = l.date;
+    let removedFromPlan = false;
+    if (l.done) {
+      if (!l.date) {
+        l.date = todayStr();
+        document.getElementById('cookDateInput').value = l.date;
+      }
+      if (isPlanned(r.id)) {
+        delete userState.planned[r.id];
+        removedFromPlan = true;
+      }
     }
     saveState();
     doneBtn.classList.toggle('active', l.done);
-    doneBtn.textContent = l.done ? '✓ 만들었어요! (완료됨)' : '○ 만들었어요! 완료 체크';
+    doneBtn.textContent = l.done ? '✓ 만들었어요!' : '○ 만들었어요!';
+    planBtn.classList.toggle('active', isPlanned(r.id));
+    planBtn.textContent = isPlanned(r.id) ? '📌 만들 예정됨' : '＋ 만들 예정';
     updateProgress();
-    showToast(l.done ? '완료로 표시했어요!' : '완료 표시를 해제했어요.');
-    // Update top badge
-    const row = content.querySelector('.detail-meta-row');
-    const existing = row.querySelector('.done-badge');
-    if (l.done && !existing) {
-      row.insertAdjacentHTML('beforeend', '<span class="done-badge">✓ 완성했어요</span>');
-    } else if (!l.done && existing) {
-      existing.remove();
+    syncDetailBadges();
+    if (removedFromPlan) {
+      showToast('완료로 표시하고 만들 예정에서 뺐어요!');
+    } else {
+      showToast(l.done ? '완료로 표시했어요!' : '완료 표시를 해제했어요.');
     }
+  });
+
+  // Wire detail 만들 예정 toggle
+  planBtn.addEventListener('click', () => {
+    const added = togglePlanned(r.id);
+    planBtn.classList.toggle('active', added);
+    planBtn.textContent = added ? '📌 만들 예정됨' : '＋ 만들 예정';
+    syncDetailBadges();
+    showToast(added ? '📌 만들 예정에 추가했어요!' : '만들 예정에서 뺐어요.');
   });
 
   // Wire date input
@@ -1796,6 +1973,7 @@ function openBackupModal() {
     if (l.photo) photos++;
   }
   document.getElementById('bstatDone').textContent = done;
+  document.getElementById('bstatPlan').textContent = countPlanned();
   document.getElementById('bstatMemo').textContent = memos;
   document.getElementById('bstatPhoto').textContent = photos;
 
@@ -1838,14 +2016,15 @@ function importBackup(file) {
     try {
       const parsed = JSON.parse(reader.result);
       const st = parsed && parsed.state ? parsed.state : parsed;
-      if (!st || typeof st !== 'object' || (!st.logs && !st.checks)) {
+      if (!st || typeof st !== 'object' || (!st.logs && !st.checks && !st.planned)) {
         showToast('올바른 레시피북 백업 파일이 아닙니다.');
         return;
       }
       userState = {
         logs: st.logs && typeof st.logs === 'object' ? st.logs : {},
         checks: st.checks && typeof st.checks === 'object' ? st.checks : {},
-        steps: st.steps && typeof st.steps === 'object' ? st.steps : {}
+        steps: st.steps && typeof st.steps === 'object' ? st.steps : {},
+        planned: st.planned && typeof st.planned === 'object' ? st.planned : {}
       };
       if (saveState()) {
         updateProgress();
