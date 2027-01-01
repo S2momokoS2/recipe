@@ -151,16 +151,15 @@
 
   .brand-title {
     margin: 0;
-    font-size: 18px;
+    font-size: 17.5px;
     font-weight: 800;
     letter-spacing: -0.025em;
     color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     display: flex;
-    align-items: center;
-    gap: 6px;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    line-height: 1.25;
   }
 
   .version-chip {
@@ -175,6 +174,14 @@
     flex-shrink: 0;
   }
 
+  .header-date {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-light);
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
   .brand-sub {
     font-size: 11.5px;
     color: var(--text-muted);
@@ -1176,7 +1183,7 @@
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">🍳</div>
         <div style="min-width:0;">
-          <h1 class="brand-title">모바일 레시피북 <span class="version-chip">v2</span></h1>
+          <h1 class="brand-title">모바일 레시피북 <span class="version-chip">v2</span> <span class="header-date">2027.01.02</span></h1>
           <div class="brand-sub" id="brandSub">전체 148개 레시피</div>
         </div>
       </div>
@@ -1393,6 +1400,38 @@ const RECIPES = [{"id":"r01_01","catId":"01","catName":"빵·베이커리","num"
 
 // 유사 레시피 폴더(아코디언) 매핑 (2개 이상 묶이는 음식군만 자동 폴더화)
 const RECIPE_GROUP_MAP = {"r01_02": "식빵", "r01_32": "식빵", "r01_05": "소금빵", "r01_24": "소금빵", "r01_27": "소금빵", "r01_29": "소금빵", "r01_33": "소금빵", "r01_06": "감자빵", "r01_07": "감자빵", "r01_08": "마늘빵", "r01_11": "마늘빵", "r01_12": "마늘빵", "r01_09": "카스테라", "r02_03": "카스테라", "r01_14": "도넛", "r01_31": "도넛", "r01_15": "통밀빵", "r01_16": "통밀빵", "r01_17": "통밀빵", "r01_19": "통밀빵", "r01_21": "통밀빵", "r01_18": "포카치아", "r01_22": "포카치아", "r01_20": "치아바타", "r01_28": "치아바타", "r01_25": "르방·사워도우", "r01_26": "르방·사워도우", "r02_01": "수플레 케이크", "r02_06": "수플레 케이크", "r02_02": "애플파이", "r02_17": "애플파이", "r02_22": "애플파이", "r02_23": "애플파이", "r02_07": "초콜릿 무스", "r02_08": "초콜릿 무스", "r02_12": "당근케이크", "r02_13": "당근케이크", "r02_15": "바스크 치즈케이크", "r08_16": "바스크 치즈케이크", "r02_19": "에그타르트", "r02_20": "에그타르트", "r02_21": "에그타르트", "r03_03": "스콘", "r03_19": "스콘", "r03_01": "쿠키", "r03_02": "쿠키", "r03_04": "쿠키", "r03_08": "쿠키", "r03_14": "쿠키", "r03_16": "쿠키", "r03_17": "쿠키", "r03_05": "슈크림·쿠키슈", "r03_12": "슈크림·쿠키슈", "r03_09": "수제 빼빼로", "r03_20": "수제 빼빼로", "r03_21": "수제 빼빼로", "r04_04": "커스터드 푸딩", "r04_08": "커스터드 푸딩", "r04_09": "커스터드 푸딩", "r04_10": "커스터드 푸딩", "r04_03": "찹쌀떡·우유떡", "r04_11": "찹쌀떡·우유떡", "r04_12": "찹쌀떡·우유떡", "r04_06": "우유 디저트·젤리", "r04_07": "우유 디저트·젤리", "r05_02": "피자", "r05_05": "피자", "r05_09": "피자", "r05_06": "계란빵", "r05_10": "계란빵", "r06_06": "닭가슴살 요리", "r06_07": "닭가슴살 요리", "r06_08": "닭가슴살 요리", "r06_09": "닭가슴살 요리", "r06_10": "닭가슴살 요리", "r06_01": "치킨", "r06_04": "치킨", "r06_11": "치킨", "r06_12": "치킨", "r06_23": "치킨", "r06_03": "스테이크", "r06_16": "스테이크", "r06_17": "스테이크", "r06_18": "스테이크", "r06_14": "삼겹살·부타노카쿠니", "r06_21": "삼겹살·부타노카쿠니", "r07_07": "카레", "r07_08": "카레", "r07_10": "카레", "r08_07": "두부 요리", "r08_08": "두부 요리", "r08_09": "두부 요리", "r08_03": "순두부", "r08_11": "순두부"};
+
+// Fixed hierarchical display numbers computed once from default 148-recipe order
+const DISPLAY_NUM_MAP = {}; // { [recipeId]: "1" | "2-1" | "2-2" ... }
+const FOLDER_NUM_MAP = {};  // { [groupName]: "2" ... }
+(function computeFixedNumbers() {
+  const buckets = {};
+  for (const r of RECIPES) {
+    const g = RECIPE_GROUP_MAP[r.id];
+    if (g) {
+      if (!buckets[g]) buckets[g] = [];
+      buckets[g].push(r);
+    }
+  }
+  const emitted = new Set();
+  let top = 0;
+  for (const r of RECIPES) {
+    const g = RECIPE_GROUP_MAP[r.id];
+    if (g && buckets[g] && buckets[g].length >= 2) {
+      if (!emitted.has(g)) {
+        emitted.add(g);
+        top++;
+        FOLDER_NUM_MAP[g] = String(top);
+        buckets[g].forEach((ch, idx) => {
+          DISPLAY_NUM_MAP[ch.id] = top + '-' + (idx + 1);
+        });
+      }
+    } else {
+      top++;
+      DISPLAY_NUM_MAP[r.id] = String(top);
+    }
+  }
+})();
 
 const CAT_META = {
   '01': { name: '빵·베이커리', emoji: '🥐', bg: '#FBECE6', fg: '#9E3E1D' },
@@ -2157,7 +2196,7 @@ function renderList() {
   empty.classList.add('hidden');
 
   // Build hierarchical groups when >= 2 recipes share the same group
-  const useFolders = (sortMode === 'default' || sortMode === 'title' || sortMode === 'cooked' || sortMode === 'rating' || sortMode === 'likes' || sortMode === 'comments' || sortMode === 'planned' || sortMode === 'done');
+  const useFolders = (sortMode === 'default');
   const groupBuckets = {};
   for (const r of baseMatched) {
     const g = RECIPE_GROUP_MAP[r.id];
@@ -2196,7 +2235,7 @@ function renderList() {
   for (const it of displayItems) {
     topIdx++;
     if (it.type === 'single') {
-      html += renderSingleCardHtml(it.recipe, String(topIdx), false);
+      html += renderSingleCardHtml(it.recipe, DISPLAY_NUM_MAP[it.recipe.id] || String(it.recipe.num), false);
     } else {
       const gname = it.name;
       const children = it.children;
@@ -2220,7 +2259,7 @@ function renderList() {
         ? `<img src="${escHtml(rep.thumbnailUrl)}" alt="${escHtml(gname)}" loading="lazy" decoding="async" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"><div class="thumb-fallback" style="display:none;">${meta.emoji}</div>`
         : `<div class="thumb-fallback">${meta.emoji}</div>`;
 
-      const childHtml = children.map((ch, i) => renderSingleCardHtml(ch, topIdx + '-' + (i + 1), true)).join('');
+      const childHtml = children.map((ch) => renderSingleCardHtml(ch, DISPLAY_NUM_MAP[ch.id] || String(ch.num), true)).join('');
 
       html += `
         <div class="recipe-folder ${isOpen ? 'open' : ''}" data-folder="${escHtml(gname)}">
@@ -2233,7 +2272,7 @@ function renderList() {
                     <span class="folder-count-badge">📁 ${children.length}개</span>
                     <span class="cat-badge" style="background:${meta.bg};color:${meta.fg};">${meta.emoji} ${escHtml(rep.catName)}</span>
                   </div>
-                  <h2 class="folder-title">${topIdx}. ${escHtml(gname)}</h2>
+                  <h2 class="folder-title">${escHtml(FOLDER_NUM_MAP[gname] || String(topIdx))}. ${escHtml(gname)}</h2>
                 </div>
                 <div class="card-sub-meta">
                   <span class="card-channel">${isOpen ? '눌러서 접기' : '눌러서 ' + children.length + '개 레시피 펼치기'}</span>
@@ -2552,7 +2591,7 @@ function renderDetail(r) {
   content.innerHTML = `
     <div class="detail-hero">${heroHtml}</div>
     <div class="detail-meta-row">
-      <span class="cat-badge" style="background:${meta.bg};color:${meta.fg};">${meta.emoji} ${escHtml(r.catId)}. ${escHtml(r.catName)} #${r.num}</span>
+      <span class="cat-badge" style="background:${meta.bg};color:${meta.fg};">${meta.emoji} ${escHtml(r.catId)}. ${escHtml(r.catName)} #${escHtml(DISPLAY_NUM_MAP[r.id] || r.num)}</span>
       ${isPlanned(r.id) ? `<span class="plan-badge">${uiIcon('pin', true)} 만들 예정</span>` : ''}
       ${isRecipeDone(r.id) ? `<span class="done-badge">${uiIcon('cooked', false)} 완성했어요</span>` : ''}
     </div>
